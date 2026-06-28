@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Catatan Keuangan</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #F0F2F5;
+            color: #2D3436;
+            min-height: 100vh;
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ---- Header ---- */
+        .header {
+            background: linear-gradient(135deg, #6C63FF, #3F3D56);
+            color: white;
+            padding: 20px 16px 80px;
+            padding-top: calc(20px + env(safe-area-inset-top));
+            text-align: center;
+        }
+        .header h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
+        .header .subtitle { font-size: 0.85rem; opacity: 0.75; }
+
+        /* ---- Balance Card ---- */
+        .balance-card {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            margin: -60px 16px 0;
+            box-shadow: 0 8px 30px rgba(108,99,255,0.15);
+            position: relative;
+            z-index: 10;
+        }
+        .balance-label { font-size: 0.78rem; color: #636e72; text-transform: uppercase; letter-spacing: 0.5px; }
+        .balance-amount { font-size: 2rem; font-weight: 700; margin: 4px 0 16px; transition: color 0.3s; }
+        .balance-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        .stat-card { padding: 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; }
+        .stat-card.income { background: #EAFAF1; }
+        .stat-card.expense { background: #FDEDEC; }
+        .stat-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+        .stat-card.income .stat-icon { background: #00B894; color: white; }
+        .stat-card.expense .stat-icon { background: #E17055; color: white; }
+        .stat-info .stat-label { font-size: 0.72rem; color: #636e72; }
+        .stat-info .stat-amount { font-size: 0.9rem; font-weight: 700; }
+        .stat-card.income .stat-amount { color: #00B894; }
+        .stat-card.expense .stat-amount { color: #E17055; }
+
+        /* ---- Tabs ---- */
+        .tabs {
+            display: flex;
+            background: white;
+            margin: 16px 16px 0;
+            border-radius: 14px;
+            padding: 4px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .tab-btn {
+            flex: 1; padding: 10px; border: none; background: transparent;
+            border-radius: 10px; font-size: 0.83rem; font-weight: 500;
+            cursor: pointer; color: #636e72; transition: all 0.2s;
+        }
+        .tab-btn.active {
+            background: #6C63FF; color: white;
+            box-shadow: 0 4px 12px rgba(108,99,255,0.3);
+        }
+
+        /* ---- Content ---- */
+        .content {
+            padding: 16px;
+            padding-bottom: calc(90px + env(safe-area-inset-bottom));
+        }
+        .section { display: none; }
+        .section.active { display: block; }
+
+        /* ---- Day Card ---- */
+        .day-card {
+            background: white; border-radius: 16px;
+            margin-bottom: 12px; overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .day-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 16px; background: #F8F9FA;
+            border-bottom: 1px solid #F0F2F5;
+        }
+        .day-name { font-weight: 700; font-size: 0.9rem; }
+        .day-date { font-size: 0.75rem; color: #636e72; margin-top: 1px; }
+        .day-totals { text-align: right; }
+        .day-totals .income-total { color: #00B894; font-size: 0.8rem; font-weight: 600; }
+        .day-totals .expense-total { color: #E17055; font-size: 0.8rem; font-weight: 600; }
+
+        /* ---- Transaction Item ---- */
+        .tx-item {
+            display: flex; align-items: center;
+            padding: 12px 16px; gap: 12px;
+            border-bottom: 1px solid #F8F9FA;
+            transition: background 0.15s;
+        }
+        .tx-item:last-child { border-bottom: none; }
+        .tx-item:hover { background: #FAFAFA; }
+        .tx-icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; flex-shrink: 0;
+        }
+        .tx-icon.income { background: #EAFAF1; }
+        .tx-icon.expense { background: #FDEDEC; }
+        .tx-info { flex: 1; min-width: 0; }
+        .tx-desc { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tx-cat { font-size: 0.73rem; color: #636e72; margin-top: 1px; }
+        .tx-amount { font-weight: 700; font-size: 0.92rem; flex-shrink: 0; }
+        .tx-amount.income { color: #00B894; }
+        .tx-amount.expense { color: #E17055; }
+        .tx-del {
+            width: 30px; height: 30px; border: none; border-radius: 8px;
+            background: #FDEDEC; color: #E17055; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem; flex-shrink: 0; transition: all 0.2s;
+        }
+        .tx-del:hover { background: #E17055; color: white; }
+
+        /* ---- Empty State ---- */
+        .empty-state { text-align: center; padding: 44px 20px; color: #b2bec3; }
+        .empty-state .e-icon { font-size: 3rem; margin-bottom: 12px; }
+        .empty-state p { font-size: 0.88rem; }
+        .empty-state small { font-size: 0.78rem; margin-top: 6px; display: block; }
+
+        /* ---- Monthly Card ---- */
+        .month-card {
+            background: white; border-radius: 16px;
+            margin-bottom: 12px; overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .month-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 16px; cursor: pointer; user-select: none;
+        }
+        .month-name { font-weight: 700; font-size: 0.95rem; }
+        .month-count { font-size: 0.73rem; color: #636e72; margin-top: 2px; }
+        .month-balance { font-weight: 700; font-size: 0.9rem; }
+        .month-balance.positive { color: #00B894; }
+        .month-balance.negative { color: #E17055; }
+        .month-stats { padding: 0 16px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .m-stat { padding: 10px 12px; border-radius: 10px; }
+        .m-stat.income { background: #EAFAF1; }
+        .m-stat.expense { background: #FDEDEC; }
+        .m-stat-label { font-size: 0.72rem; color: #636e72; margin-bottom: 2px; }
+        .m-stat-value { font-size: 0.88rem; font-weight: 700; }
+        .m-stat.income .m-stat-value { color: #00B894; }
+        .m-stat.expense .m-stat-value { color: #E17055; }
+        .month-bar { margin: 0 16px 14px; }
+        .bar-track { background: #F0F2F5; border-radius: 6px; height: 8px; overflow: hidden; }
+        .bar-fill { height: 100%; background: linear-gradient(90deg, #E17055, #FDCB6E); border-radius: 6px; transition: width 0.4s; }
+        .bar-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: #636e72; margin-bottom: 4px; }
+
+        /* ---- Filter ---- */
+        .filter-row { margin-bottom: 12px; }
+        .filter-select {
+            width: 100%; padding: 9px 12px;
+            border: 2px solid #E8ECF0; border-radius: 10px;
+            font-size: 0.85rem; font-family: inherit;
+            outline: none; background: white; cursor: pointer;
+        }
+        .filter-select:focus { border-color: #6C63FF; }
+
+        /* ---- FAB ---- */
+        .fab {
+            position: fixed;
+            bottom: calc(24px + env(safe-area-inset-bottom));
+            right: calc(24px + env(safe-area-inset-right));
+            width: 58px; height: 58px; border-radius: 50%;
+            background: linear-gradient(135deg, #6C63FF, #574FD6);
+            color: white; border: none; font-size: 1.6rem;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(108,99,255,0.45);
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s; z-index: 100;
+        }
+        .fab:hover { transform: scale(1.07); box-shadow: 0 8px 26px rgba(108,99,255,0.55); }
+        .fab:active { transform: scale(0.94); }
+
+        /* ---- Modal ---- */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 200; display: flex; align-items: flex-end;
+            opacity: 0; visibility: hidden; transition: all 0.3s;
+        }
+        .modal-overlay.open { opacity: 1; visibility: visible; }
+        .modal {
+            background: white; border-radius: 24px 24px 0 0;
+            padding: 20px 20px 32px; width: 100%;
+            padding-bottom: calc(32px + env(safe-area-inset-bottom));
+            padding-left: calc(20px + env(safe-area-inset-left));
+            padding-right: calc(20px + env(safe-area-inset-right));
+            transform: translateY(100%); transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+            max-height: 92dvh; overflow-y: auto;
+        }
+        .modal-overlay.open .modal { transform: translateY(0); }
+        .modal-handle { width: 40px; height: 4px; background: #E0E0E0; border-radius: 2px; margin: 0 auto 18px; }
+        .modal-title { font-size: 1.05rem; font-weight: 700; text-align: center; margin-bottom: 18px; }
+
+        /* ---- Type Toggle ---- */
+        .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+        .type-btn {
+            padding: 12px; border: 2px solid #E8ECF0; border-radius: 12px;
+            background: white; font-size: 0.88rem; font-weight: 600;
+            cursor: pointer; transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .type-btn.expense.active { border-color: #E17055; background: #FDEDEC; color: #E17055; }
+        .type-btn.income.active { border-color: #00B894; background: #EAFAF1; color: #00B894; }
+
+        /* ---- Form ---- */
+        .form-group { margin-bottom: 13px; }
+        .form-label { font-size: 0.78rem; font-weight: 700; color: #636e72; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px; }
+        .form-input {
+            width: 100%; padding: 12px 14px;
+            border: 2px solid #E8ECF0; border-radius: 12px;
+            font-size: 0.95rem; font-family: inherit;
+            transition: border-color 0.2s; outline: none; background: white;
+        }
+        .form-input:focus { border-color: #6C63FF; }
+        .form-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' fill='%23636e72' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            cursor: pointer;
+        }
+        .submit-btn {
+            width: 100%; padding: 14px;
+            background: linear-gradient(135deg, #6C63FF, #574FD6);
+            color: white; border: none; border-radius: 14px;
+            font-size: 0.97rem; font-weight: 700; cursor: pointer;
+            margin-top: 6px; transition: all 0.2s; font-family: inherit;
+        }
+        .submit-btn:hover { opacity: 0.9; }
+        .submit-btn:active { transform: scale(0.98); }
+
+        /* ---- Toast ---- */
+        .toast {
+            position: fixed;
+            bottom: calc(96px + env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: #2D3436; color: white;
+            padding: 10px 22px; border-radius: 10px;
+            font-size: 0.84rem; z-index: 300;
+            opacity: 0; transition: all 0.3s; pointer-events: none;
+            white-space: nowrap;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* ---- Section Header ---- */
+        .section-header {
+            font-size: 0.8rem; font-weight: 700; color: #636e72;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        /* iPhone 16 Pro: 393px logical width */
+        @media (max-width: 393px) {
+            .balance-amount { font-size: 1.75rem; }
+            .stat-info .stat-amount { font-size: 0.82rem; }
+            .tab-btn { font-size: 0.78rem; padding: 9px 4px; }
+        }
+
+        @media (min-width: 480px) {
+            body { max-width: 430px; margin: 0 auto; box-shadow: 0 0 50px rgba(0,0,0,0.1); }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <h1>💰 Catatan Keuangan</h1>
+    <div class="subtitle" id="headerDate"></div>
+</div>
+
+<!-- Balance Card -->
+<div class="balance-card">
+    <div class="balance-label">Total Saldo</div>
+    <div class="balance-amount" id="totalBalance">Rp 0</div>
+    <div class="balance-stats">
+        <div class="stat-card income">
+            <div class="stat-icon">↑</div>
+            <div class="stat-info">
+                <div class="stat-label">Total Pemasukan</div>
+                <div class="stat-amount" id="totalIncome">Rp 0</div>
+            </div>
+        </div>
+        <div class="stat-card expense">
+            <div class="stat-icon">↓</div>
+            <div class="stat-info">
+                <div class="stat-label">Total Pengeluaran</div>
+                <div class="stat-amount" id="totalExpense">Rp 0</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('today')">Hari Ini</button>
+    <button class="tab-btn" onclick="switchTab('history')">Riwayat</button>
+    <button class="tab-btn" onclick="switchTab('monthly')">Bulanan</button>
+</div>
+
+<!-- Content -->
+<div class="content">
+
+    <!-- Today Tab -->
+    <div class="section active" id="todaySection">
+        <div class="section-header" id="todaySectionLabel"></div>
+        <div id="todayContent"></div>
+    </div>
+
+    <!-- History Tab -->
+    <div class="section" id="historySection">
+        <div class="filter-row">
+            <select class="filter-select" id="historyFilter" onchange="renderHistory()">
+                <option value="all">Semua Waktu</option>
+            </select>
+        </div>
+        <div id="historyContent"></div>
+    </div>
+
+    <!-- Monthly Tab -->
+    <div class="section" id="monthlySection">
+        <div id="monthlyContent"></div>
+    </div>
+
+</div>
+
+<!-- FAB -->
+<button class="fab" onclick="openModal()" title="Tambah transaksi">+</button>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="overlayClick(event)">
+    <div class="modal">
+        <div class="modal-handle"></div>
+        <div class="modal-title">Tambah Transaksi</div>
+
+        <div class="type-toggle">
+            <button class="type-btn expense active" id="btnExpense" onclick="setType('expense')">
+                ↓ Pengeluaran
+            </button>
+            <button class="type-btn income" id="btnIncome" onclick="setType('income')">
+                ↑ Pemasukan
+            </button>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Jumlah (Rp)</label>
+            <input type="number" class="form-input" id="inputAmount" placeholder="Contoh: 15000" inputmode="numeric" min="1">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Keterangan</label>
+            <input type="text" class="form-input" id="inputDesc" placeholder="Makan siang, Gaji, Bensin...">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Kategori</label>
+            <select class="form-input form-select" id="inputCategory">
+                <optgroup label="Pengeluaran">
+                    <option value="Makan">🍔 Makan &amp; Minum</option>
+                    <option value="Transport">🚗 Transportasi</option>
+                    <option value="Belanja">🛒 Belanja</option>
+                    <option value="Tagihan">💡 Tagihan</option>
+                    <option value="Hiburan">🎮 Hiburan</option>
+                    <option value="Kesehatan">🏥 Kesehatan</option>
+                    <option value="Pendidikan">📚 Pendidikan</option>
+                </optgroup>
+                <optgroup label="Pemasukan">
+                    <option value="Gaji">💼 Gaji / Upah</option>
+                    <option value="Freelance">💻 Freelance</option>
+                    <option value="Bisnis">🏪 Bisnis</option>
+                    <option value="Hadiah">🎁 Hadiah / Bonus</option>
+                </optgroup>
+                <optgroup label="Lain-lain">
+                    <option value="Lainnya">📦 Lainnya</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Tanggal</label>
+            <input type="date" class="form-input" id="inputDate">
+        </div>
+
+        <button class="submit-btn" onclick="addTransaction()">Simpan Transaksi</button>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+//  DATA
+// ============================================================
+let transactions = JSON.parse(localStorage.getItem('keuangan_v1') || '[]');
+let currentType = 'expense';
+
+const DAYS   = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni',
+                'Juli','Agustus','September','Oktober','November','Desember'];
+
+const CAT_EMOJI = {
+    Makan:'🍔', Transport:'🚗', Belanja:'🛒', Tagihan:'💡',
+    Hiburan:'🎮', Kesehatan:'🏥', Pendidikan:'📚',
+    Gaji:'💼', Freelance:'💻', Bisnis:'🏪', Hadiah:'🎁', Lainnya:'📦'
+};
+
+// ============================================================
+//  UTILS
+// ============================================================
+function formatRp(n) {
+    return 'Rp ' + Math.abs(n).toLocaleString('id-ID');
+}
+
+function todayStr() {
+    return new Date().toISOString().split('T')[0];
+}
+
+function parseLocalDate(str) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function formatDateLabel(str) {
+    const d = parseLocalDate(str);
+    return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function dayName(str) {
+    return DAYS[parseLocalDate(str).getDay()];
+}
+
+function monthKey(str)   { return str.slice(0, 7); }
+function monthLabel(key) { const [y,m] = key.split('-'); return `${MONTHS[+m-1]} ${y}`; }
+
+function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function save() {
+    localStorage.setItem('keuangan_v1', JSON.stringify(transactions));
+}
+
+function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function calcSummary(list) {
+    let income = 0, expense = 0;
+    list.forEach(t => t.type === 'income' ? income += t.amount : expense += t.amount);
+    return { income, expense, balance: income - expense };
+}
+
+// ============================================================
+//  HEADER
+// ============================================================
+function renderHeader() {
+    const d = new Date();
+    document.getElementById('headerDate').textContent =
+        `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+    const { income, expense, balance } = calcSummary(transactions);
+    const balEl = document.getElementById('totalBalance');
+    balEl.textContent = (balance < 0 ? '-' : '') + formatRp(balance);
+    balEl.style.color = balance < 0 ? '#E17055' : '#2D3436';
+    document.getElementById('totalIncome').textContent  = formatRp(income);
+    document.getElementById('totalExpense').textContent = formatRp(expense);
+}
+
+// ============================================================
+//  TODAY
+// ============================================================
+function renderToday() {
+    const t = todayStr();
+    const d = new Date();
+    document.getElementById('todaySectionLabel').textContent =
+        `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+
+    const list = transactions.filter(tx => tx.date === t)
+                              .sort((a,b) => b.ts - a.ts);
+    const box = document.getElementById('todayContent');
+
+    if (!list.length) {
+        box.innerHTML = emptyHTML('📋','Belum ada transaksi hari ini','Tekan + untuk menambah');
+        return;
+    }
+
+    const { income, expense } = calcSummary(list);
+    box.innerHTML = `
+        <div class="day-card">
+            <div class="day-header">
+                <div>
+                    <div class="day-name">${dayName(t)}</div>
+                    <div class="day-date">${formatDateLabel(t)}</div>
+                </div>
+                <div class="day-totals">
+                    ${income  ? `<div class="income-total">+${formatRp(income)}</div>`  : ''}
+                    ${expense ? `<div class="expense-total">-${formatRp(expense)}</div>` : ''}
+                </div>
+            </div>
+            ${list.map(txHTML).join('')}
+        </div>`;
+}
+
+// ============================================================
+//  HISTORY
+// ============================================================
+function populateHistoryFilter() {
+    const months = [...new Set(transactions.map(t => monthKey(t.date)))].sort().reverse();
+    const sel = document.getElementById('historyFilter');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="all">Semua Waktu</option>';
+    months.forEach(m => {
+        sel.innerHTML += `<option value="${m}" ${cur===m?'selected':''}>${monthLabel(m)}</option>`;
+    });
+}
+
+function renderHistory() {
+    const fv = document.getElementById('historyFilter').value;
+    const list = fv === 'all' ? transactions : transactions.filter(t => monthKey(t.date) === fv);
+
+    const grouped = {};
+    list.forEach(t => (grouped[t.date] = grouped[t.date] || []).push(t));
+
+    const dates = Object.keys(grouped).sort().reverse();
+    const box = document.getElementById('historyContent');
+
+    if (!dates.length) {
+        box.innerHTML = emptyHTML('📋', 'Belum ada transaksi', fv !== 'all' ? 'Coba pilih bulan lain' : '');
+        return;
+    }
+
+    box.innerHTML = dates.map(date => {
+        const txs = grouped[date].sort((a,b) => b.ts - a.ts);
+        const { income, expense } = calcSummary(txs);
+        return `
+            <div class="day-card">
+                <div class="day-header">
+                    <div>
+                        <div class="day-name">${dayName(date)}</div>
+                        <div class="day-date">${formatDateLabel(date)}</div>
+                    </div>
+                    <div class="day-totals">
+                        ${income  ? `<div class="income-total">+${formatRp(income)}</div>`  : ''}
+                        ${expense ? `<div class="expense-total">-${formatRp(expense)}</div>` : ''}
+                    </div>
+                </div>
+                ${txs.map(txHTML).join('')}
+            </div>`;
+    }).join('');
+}
+
+// ============================================================
+//  MONTHLY
+// ============================================================
+function renderMonthly() {
+    const grouped = {};
+    transactions.forEach(t => (grouped[monthKey(t.date)] = grouped[monthKey(t.date)] || []).push(t));
+
+    const keys = Object.keys(grouped).sort().reverse();
+    const box = document.getElementById('monthlyContent');
+
+    if (!keys.length) {
+        box.innerHTML = emptyHTML('📅', 'Belum ada data bulanan', '');
+        return;
+    }
+
+    // untuk bar: cari max expense di semua bulan
+    const maxExp = Math.max(...keys.map(k => calcSummary(grouped[k]).expense), 1);
+
+    box.innerHTML = keys.map(key => {
+        const { income, expense, balance } = calcSummary(grouped[key]);
+        const count = grouped[key].length;
+        const pct   = Math.round((expense / maxExp) * 100);
+        return `
+            <div class="month-card">
+                <div class="month-header">
+                    <div>
+                        <div class="month-name">${monthLabel(key)}</div>
+                        <div class="month-count">${count} transaksi</div>
+                    </div>
+                    <div class="month-balance ${balance >= 0 ? 'positive' : 'negative'}">
+                        ${balance >= 0 ? '+' : '-'}${formatRp(balance)}
+                    </div>
+                </div>
+                ${expense > 0 ? `
+                <div class="month-bar">
+                    <div class="bar-label">
+                        <span>Pengeluaran</span>
+                        <span>${formatRp(expense)}</span>
+                    </div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                </div>` : ''}
+                <div class="month-stats">
+                    <div class="m-stat income">
+                        <div class="m-stat-label">↑ Pemasukan</div>
+                        <div class="m-stat-value">${formatRp(income)}</div>
+                    </div>
+                    <div class="m-stat expense">
+                        <div class="m-stat-label">↓ Pengeluaran</div>
+                        <div class="m-stat-value">${formatRp(expense)}</div>
+                    </div>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+// ============================================================
+//  SHARED HTML BUILDERS
+// ============================================================
+function txHTML(tx) {
+    const sign = tx.type === 'income' ? '+' : '-';
+    return `
+        <div class="tx-item">
+            <div class="tx-icon ${tx.type}">${CAT_EMOJI[tx.category] || '📦'}</div>
+            <div class="tx-info">
+                <div class="tx-desc">${escHtml(tx.description)}</div>
+                <div class="tx-cat">${tx.category} • ${formatDateLabel(tx.date)}</div>
+            </div>
+            <div class="tx-amount ${tx.type}">${sign}${formatRp(tx.amount)}</div>
+            <button class="tx-del" onclick="deleteTx('${tx.id}')" title="Hapus">🗑</button>
+        </div>`;
+}
+
+function emptyHTML(icon, msg, sub) {
+    return `<div class="empty-state">
+        <div class="e-icon">${icon}</div>
+        <p>${msg}</p>
+        ${sub ? `<small>${sub}</small>` : ''}
+    </div>`;
+}
+
+function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ============================================================
+//  TABS
+// ============================================================
+function switchTab(tab) {
+    const tabNames = ['today','history','monthly'];
+    document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', tabNames[i] === tab);
+    });
+    tabNames.forEach(name => {
+        document.getElementById(name+'Section').classList.toggle('active', name === tab);
+    });
+    if (tab === 'history') renderHistory();
+    if (tab === 'monthly') renderMonthly();
+}
+
+// ============================================================
+//  MODAL
+// ============================================================
+function openModal() {
+    document.getElementById('inputDate').value = todayStr();
+    document.getElementById('inputAmount').value = '';
+    document.getElementById('inputDesc').value = '';
+    document.getElementById('modalOverlay').classList.add('open');
+    setTimeout(() => document.getElementById('inputAmount').focus(), 350);
+}
+
+function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function overlayClick(e) {
+    if (e.target === e.currentTarget) closeModal();
+}
+
+function setType(type) {
+    currentType = type;
+    document.getElementById('btnExpense').classList.toggle('active', type === 'expense');
+    document.getElementById('btnIncome').classList.toggle('active', type === 'income');
+}
+
+// ============================================================
+//  ADD / DELETE
+// ============================================================
+function addTransaction() {
+    const amount = parseFloat(document.getElementById('inputAmount').value);
+    const desc   = document.getElementById('inputDesc').value.trim();
+    const cat    = document.getElementById('inputCategory').value;
+    const date   = document.getElementById('inputDate').value;
+
+    if (!amount || amount <= 0)  { toast('⚠️ Masukkan jumlah yang valid');  return; }
+    if (!desc)                   { toast('⚠️ Masukkan keterangan');          return; }
+    if (!date)                   { toast('⚠️ Pilih tanggal');                return; }
+
+    transactions.unshift({ id: uid(), ts: Date.now(), type: currentType, amount, description: desc, category: cat, date });
+    save();
+    closeModal();
+    renderAll();
+    toast(`✓ Transaksi disimpan — ${currentType === 'income' ? 'Pemasukan' : 'Pengeluaran'} ${formatRp(amount)}`);
+}
+
+function deleteTx(id) {
+    if (!confirm('Hapus transaksi ini?')) return;
+    transactions = transactions.filter(t => t.id !== id);
+    save();
+    renderAll();
+    toast('Transaksi dihapus');
+}
+
+// ============================================================
+//  RENDER ALL
+// ============================================================
+function renderAll() {
+    renderHeader();
+    renderToday();
+    populateHistoryFilter();
+
+    // re-render whichever non-today tab is active
+    const active = document.querySelector('.tab-btn.active');
+    const idx    = [...document.querySelectorAll('.tab-btn')].indexOf(active);
+    if (idx === 1) renderHistory();
+    if (idx === 2) renderMonthly();
+}
+
+// ============================================================
+//  KEYBOARD shortcut: Enter to submit
+// ============================================================
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeModal();
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+renderAll();
+</script>
+</body>
+</html>
