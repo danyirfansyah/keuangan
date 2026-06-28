@@ -750,6 +750,7 @@ document.addEventListener('keydown', e => {
 //  INIT
 // ============================================================
 renderAll();
+setInterval(() => { renderHeader(); renderToday(); }, 60000);
 </script>
 </body>
 </html>
